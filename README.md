@@ -1,6 +1,6 @@
 # AI ComfyUI Pipeline
 
-Reproducible home for our ComfyUI game-art workflows, local launch tools, MCP connection, sprite edge cleanup, the mockup-to-sprites toolkit, and our asset-authoring skills (`unity-ui-assets`, `blender-props`).
+Reproducible home for our ComfyUI game-art workflows, local launch tools, MCP connection, sprite edge cleanup, the mockup-to-sprites toolkit, the scripted Blender prop toolkit, and our asset-authoring skills (`unity-ui-assets`, `blender-props`).
 
 ## Install with an agent
 
@@ -113,7 +113,7 @@ $blenderExe = '<path to blender.exe>'
 if ($LASTEXITCODE -ne 0) { throw 'Blender asset build failed' }
 ```
 
-The build script is written for the requested asset; `build_props.py` is an example filename, not a bundled generator. The workflow was exercised with Blender 5.2.3 LTS on Windows (a table, a hinged book and a lamp). See [Blender execution and FBX notes](skills/blender-props/references/blender-fbx.md).
+The build script is written for the requested asset; `build_props.py` is an example filename, not a bundled generator. For props with hinges or bending parts, start from the [BlenderProps toolkit](Pipelines/BlenderProps/README.md) and its [worked book example](Examples/PuzzleMemoriesBook/README.md): a shared library, one-command iterations with History snapshots, reference comparison sheets, and an FBX round-trip report. The workflow was exercised with Blender 5.2.3 LTS on Windows (a table, a hinged book and a lamp). See [Blender execution and FBX notes](skills/blender-props/references/blender-fbx.md).
 
 Example request:
 
@@ -137,12 +137,14 @@ The maintained 2D graphs include selectable alpha/RGB edge cleanup and a dedicat
 - `Workflows/`: maintained UI graphs and backend API forms, including the three `UIAssets` source-extraction, masked-repair and rebuild graphs.
 - `WorkflowLibrary/`: snapshot of interface-visible Starter, GameArt, UIAssets, and 3D graphs. Installation copies missing files into the local UI library and preserves existing ones.
 - `Pipelines/UnityUIAssets/`: mockup-to-sprites toolkit — edit route, prepare/export/review CLI, shared config. Its `runs/` folders stay local.
+- `Pipelines/BlenderProps/`: scripted Blender prop toolkit — geometry/rig/texture library, review renders, FBX export with round-trip check, `iterate.ps1`.
 - `Scripts/`, `Tests/`: launch, model download/verification, smoke test, mask refinement, and tests.
 - `Config/`: pinned runtime, application/MCP package snapshots, and model catalog.
 - `CustomNodes/`: bundled local cutout node; the installer also restores the pinned upstream Image-Filters pack.
-- `skills/`: bundled `unity-ui-assets` skill with its gallery builder, and the `blender-props` 3D prop skill.
+- `skills/`: bundled `unity-ui-assets` skill with its gallery builder, and the `blender-props` 3D prop skill with its rigging and texture references.
 - `Examples/PuzzleChronicles/`: screen-specific extraction/reconstruction recipes from the existing pipeline.
 - `Examples/PuzzleMemories/`: the 40-task edit-route recipe of an accepted production run.
+- `Examples/PuzzleMemoriesBook/`: the scripts of an accepted rigged 3D book built with BlenderProps.
 - `Docs/`: installation, hardware, models, MCP, workflow guidance, and validation record.
 
 ComfyUI itself, Python environments, downloaded models, credentials, user state, reference art, generated images, and caches stay local. The repository is a reconstruction recipe; maintain separate backups of valuable artwork.

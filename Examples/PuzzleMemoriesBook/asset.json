@@ -1,0 +1,29 @@
+{
+  "name": "PuzzleMemories_V2",
+  "blend": "Blender/PuzzleMemories_V2.blend",
+  "fbx": "Exports/PuzzleMemories_V2.fbx",
+  "rig": "Book_Rig",
+  "textures_script": "Source/make_textures.py",
+  "build_script": "Source/build_book.py",
+  "verify_frames": [1, 9, 15, 21, 27, 33, 41, 49, 57, 65, 73, 81, 89, 97],
+  "render": {"exposure": -0.9, "resolution": [1000, 1000], "samples": 48, "view_transform": "Standard"},
+  "shots": [
+    {"name": "open_top", "camera": "Cam_Open_Top", "frame": 41},
+    {"name": "closed_front", "camera": "Cam_Closed_Front", "frame": 1},
+    {"name": "closed_back", "camera": "Cam_Closed_Back", "frame": 1,
+     "rig_rotate_y": {"degrees": 180, "pivot": [0.13597, 0.0, 0.018]}},
+    {"name": "closed_spine", "camera": "Cam_Spine", "frame": 1}
+  ],
+  "anim": {"cameras": ["Cam_Side", "Cam_Closed_Front"], "frames": [1, 9, 15, 21, 27, 33, 41, 65, 81], "resolution": [640, 480]},
+  "gif": {"name": "Book_Open_Close", "location": [-0.20, -0.52, 0.42], "target": [0.06, 0.0, 0.03], "lens": 40,
+          "frames": [1, 97, 2], "resolution": [560, 420], "frame_ms": 66},
+  "compare": [
+    {"reference": "References/open_spread_screen_home.png", "render": "open_top", "name": "Compare_Open"},
+    {"reference": "References/closed_front.webp", "render": "closed_front", "name": "Compare_Front"},
+    {"reference": "References/closed_back.webp", "render": "closed_back", "name": "Compare_Back"}
+  ],
+  "publish": {"open_top": "Open_Top", "closed_front": "Closed_Front", "closed_back": "Closed_Back",
+              "closed_spine": "Closed_Spine", "sheet_Cam_Side": "Animation_Side_Sheet",
+              "sheet_Cam_Closed_Front": "Animation_Top_Sheet"},
+  "snapshot": ["Blender", "Exports", "Textures", "Previews", "Source", "README.md", "Verification.json", "asset.json"]
+}

@@ -1,6 +1,6 @@
 # Blender execution and FBX notes
 
-Read this when writing a build script, exporting animation, or diagnosing a round-trip mismatch. This workflow was exercised with Blender 5.2.3 LTS on Windows for a table, a hinged book, and a lamp. It is a tested version, not a required version or a claim that other releases were checked. Use the installed Blender API as the source of truth when adapting snippets.
+Read this when writing a build script, exporting animation, or diagnosing a round-trip mismatch. This workflow was exercised with Blender 5.2.3 LTS on Windows for a table, a hinged book, and a lamp, and with Blender 5.3.0 for a rigged hardcover book with shape keys and a second UV channel. These are tested versions, not required versions or a claim that other releases were checked. Use the installed Blender API as the source of truth when adapting snippets.
 
 ## Execute a build
 
@@ -71,6 +71,15 @@ The tested Blender importer otherwise added one frame. That made intermediate bo
 Evaluate armature deformation and shape keys through the dependency graph. Compare positions in the same coordinate space, accounting for presentation-only offsets and axis conversion. FBX may split vertices at UV/material/normal boundaries; compare geometry spatially rather than requiring identical vertex indices. For small metre-scale props, a tolerance around `0.0001` m can catch visible export errors while tolerating float conversion; choose a tolerance appropriate to asset size. Check both directions of a spatial comparison so missing geometry is not overlooked.
 
 Record which files and frames were checked, the measured error, and whether textures, bones, and shape keys survived. Successful import alone does not establish animation equivalence. Inspect renders separately: a mathematically preserved rig can still look wrong or intersect in the original source.
+
+## Pitfalls seen in practice
+
+- **Corner bevels break solids.** Beveling the vertical corner edges of a finished box left open edges in Blender 5.3; normal recalculation then flipped part of the mesh, and an outer texture showed on the inside. Round the 2D outline before extruding (`bpp_mesh.slab`) and print the open-edge count of every part.
+- **Extruding through several layers.** `bmesh.ops.extrude_face_region` keeps the original faces. Delete the previous top layer with `context='FACES'` after each further extrusion, or the solid keeps inner faces and loose edges.
+- **Relative output paths.** Render `filepath` and other paths given relative to the current folder may not resolve where you expect inside Blender. Resolve them to absolute paths before rendering.
+- **Exposure.** Metre-scale props under default-strength lights render blown out. Lower the lights, then set the view exposure so key colours match reference pixels; use the Standard view transform when comparing with painted references.
+- **Bright masks.** A colour mask with a strict upper brightness bound drops highlights at exactly 1.0; keep upper bounds inclusive.
+- **Second UV channel.** A UV layer for a UI RenderTexture survives FBX export and appears as `uv2` (UV1) in Unity. Unity's Generate Lightmap UVs overwrites it.
 
 ## Unity handoff
 
