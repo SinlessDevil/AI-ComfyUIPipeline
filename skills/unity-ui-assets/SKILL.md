@@ -21,6 +21,20 @@ Turn the user's UI reference into independently usable sprites while preserving 
 
 Read [fidelity-workflows.md](references/fidelity-workflows.md) when choosing between generation, extraction, local repair and deterministic reconstruction, or when a prior attempt has drifted.
 
+**User rules (2026-11-26). They override anything below that conflicts.**
+
+1. **Style match comes first.** Each sprite must match the reference 1:1 in style: the same palette, outline thickness, shading, material and proportions, with no noise, grain or artefacts. A clean sprite in a slightly different style is a failure.
+2. **Never generate small.** Every generated image is at least 256×256 px (short side ≥ 256). The tiny mockup crop is enlarged before it reaches the model. Runtime sizes and reference-size copies are made by downscaling the large master, and the master is kept.
+3. **Generate by default and aim for a 1:1 reproduction.** Cut out only when generation genuinely fails, and only when the object is clean in the mockup. Clean means:
+   - no glow, bloom, light rays, sparkle or soft shadow running into the background;
+   - no overlapping or touching elements.
+   A glowing level node (sunburst, glow, number on it) is never cut out.
+4. **When neither works, stop and report.** If generation fails and the object is not clean enough to cut:
+   - stop working on that asset and keep the existing sprite unchanged;
+   - mark the asset `NOT DONE` with the reason, and move on;
+   - do not spend time on workarounds.
+   The user reviews the results and asks for more generations. Some assets take 5–6 attempts on request. The agent's own budget is up to 3 attempts per asset per pass.
+
 **Priority: generate first, extract by exception.** A flattened mockup has no layers: overlapping elements hide each other, edges are blended into the background, and labels are baked in. Cutting a UI element out of it leaves neighbor fragments, background halos and seams, and its hidden parts must be invented anyway — in patches. When the mockup is itself AI-generated, its pixels are not sacred: the goal is a clean sprite set that looks like the mockup once reassembled, not a pixel copy. On Puzzle Memories V5, every asset generated in isolation with real alpha passed review, while almost every rejected asset was cut from the flattened mockup.
 
 1. **Default — GENERATE each element by image-editing its mockup crop.** Give an instruction-following image editor the crop and ask it to isolate that one element, remove neighbors and text, complete hidden parts, keep exact colors and shading, on a flat uniform gray background. This reproduces the element itself; text- or style-conditioned generation only reproduces "something in the style" (colors, rims and bevels drift). Optionally generate siblings together in one sheet for consistency. Then key the background, fit to the mockup's size and placement. See the proven algorithm below.
@@ -42,7 +56,7 @@ This sequence fixed 43 rejected sprites; the user accepted every one, most on th
 2. **One task per asset**: reference screen, crop with a small margin, a one-line subject, an exact geometry/colour description, target size. Name colours from the crop; say what must not appear.
 3. **Edit, don't synthesize.** Image-edit the crop (on the local toolkit: Qwen Image Edit 2511) onto a flat gray background. Calibrate on one representative per class (glyph, badge, plate, illustration) before the batch.
 4. **Key the background yourself.** Flood-fill the gray from the border, keep enclosed key-coloured holes transparent (gear, pin, ring), refine with matting and foreground colour estimation. Generic salient-object removers (BiRefNet) can keep only the glyph and drop a badge's body. Use softer thresholds for pale objects.
-5. **Small assets: generate large, keep two sizes.** When the target's long side is under ~128 px, generate and key at high resolution (long side ≥ 256 px, at least 4x) and export both a high-resolution master and the exact-size runtime PNG. Small crops make the model guess colour and detail; a large master downsamples cleanly and survives later rescaling in the engine.
+5. **Generate large, keep two sizes.** Never generate below 256×256 px. When the target's short side is under 256 px, generate and key at high resolution (short side ≥ 256 px, at least 4x for targets under 128 px). Export both a high-resolution master and the exact-size runtime PNG, which is downscaled from the master. Small crops make the model guess colour and detail; a large master downsamples cleanly and survives later rescaling in the engine.
 6. **Correct colour against the reference.** Match Lab mean/spread of the opaque pixels to the reference object. Monochrome glyphs: take the reference hue exactly, keep only the generated shading. If the crop contains a neighbouring plate, take colours from an accepted sibling instead.
 7. **Deterministic fixes over more retries** when a defect is systematic: recolour an earlier geometry, derive a thumbnail from a clean large version, merge a doubled outline, recolour a glyph and add an outline ring, rebuild a stretchable plate from a vertical colour profile of the reference at the exact sprite size.
 8. **Check in context.** Assemble dependent layers as the screen places them (track + fill, frame + art, ring + portrait) before accepting; a plate can be the right colour and still the wrong thickness for its fill.
@@ -61,7 +75,7 @@ Read the acceptance guidance in [fidelity-workflows.md](references/fidelity-work
 - Measure original-pixel preservation only in a declared, aligned, known-visible region outside edits and documented edge processing. Report that region and its pixel count. For regenerated or hidden areas, report what is observed and what lacks ground truth.
 - Keep technical validation and fidelity review separate. `READY` requires applicable technical checks plus a recorded per-asset fidelity acceptance. File export, job completion, retry exhaustion, or selection of the best candidate must not automatically set `READY` or clear issues. An unresolved best candidate stays `REVIEW` with a specific next action.
 
-Allow up to three retries per asset by default, stopping early when it passes. Diagnose the cause before retrying: contour/matte, local repair, geometry, material, or backend fidelity. Change the relevant crop, mask, method, or backend rather than repeatedly conditioning on a failed candidate. Every iteration is judged against the original. Preserve a better previous result when a later attempt regresses. Report a backend limitation only as narrowly as the evidence supports.
+Allow up to three attempts per asset per pass by default, stopping early when it passes. When the user asks for more, keep going (5–6 attempts are normal for hard assets). When a pass ends without a usable result, report the asset as `NOT DONE` and keep its previous sprite. Diagnose the cause before retrying: contour/matte, local repair, geometry, material, or backend fidelity. Change the relevant crop, mask, method, or backend rather than repeatedly conditioning on a failed candidate. Every iteration is judged against the original. Preserve a better previous result when a later attempt regresses. Report a backend limitation only as narrowly as the evidence supports.
 
 ## Package the run
 

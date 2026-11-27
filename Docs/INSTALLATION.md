@@ -2,7 +2,7 @@
 
 ## Supported automated path
 
-The bootstrap targets Windows x86_64 with an NVIDIA GPU. The reference installation uses Python 3.12.12, ComfyUI 0.39.1, PyTorch 2.14.1+cu130, comfy-mcp 0.10.0, and comfy-cli 1.25.0. Exact source commit and package snapshots are in `Config/`.
+The bootstrap targets Windows x86_64 with an NVIDIA GPU. The reference installation uses Python 3.12.12, ComfyUI 0.46.3, PyTorch 2.14.1+cu130, comfy-mcp 0.10.0, and comfy-cli 1.25.0. Exact source commit and package snapshots are in `Config/`.
 
 Install Git for Windows and a compatible NVIDIA driver first. Clone this private repository into the desired installation directory. Use a new directory for a clean restore; moving an existing virtual environment is not supported.
 

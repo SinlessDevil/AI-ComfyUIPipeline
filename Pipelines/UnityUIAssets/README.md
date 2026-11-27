@@ -67,6 +67,28 @@ The algorithm, in the order it is applied:
 
 ## Routes
 
+**User rules (2026-11-26). They override anything below that conflicts; also in `config/pipeline.json` → `user_rules` and in the skill.**
+
+1. **Style match comes first.** Each sprite matches the reference 1:1 in palette, outline thickness, shading, material and proportions, with no noise or artefacts.
+2. **Never generate small.** Every generated image is at least 256×256 px. The small mockup crop is enlarged before the model sees it. Runtime and reference-size copies are downscaled from the kept master.
+3. **Generate by default.** Cut out only when generation fails, and only clean objects. A clean object has no glow, bloom, rays or sparkle, and no overlapping or touching elements. For example, a glowing level node is never cut out.
+4. **Otherwise stop and report.** When neither generation nor a clean cut works:
+   - keep the existing sprite unchanged;
+   - mark the asset `NOT DONE` with the reason;
+   - move on.
+   The user decides on more attempts (5–6 for hard assets). The agent's own budget is 3 attempts per asset per pass.
+
+**Edit route v9 (2026-11-27).** Tested in `runs/pipeline-v9-01` and checked against the accepted pack in `runs/pipeline-v9-final-01` (full log: its `LOG.md`). Changes:
+
+- **Default graph C30.** The crop is given to Qwen Edit 2511 as a reference latent (index_timestep_zero). The pre-upscale stays Lanczos; ESRGAN was rejected.
+- **Downscale.** The downscale in `key_bg.py` is now halo-free (premultiplied float, Lanczos to 2x, then box). The old one left light edge halos.
+- **Master size.** A high-resolution master is kept whenever the target's short side is under 256 px.
+- **Optional switches:**
+  - `--fast` — Lightning, 4 steps, ~14 s. Flatter look, for drafts.
+  - `--engine flux` — Klein, ~3 s. Good on flat icons only.
+  - `--pre-upscale seedvr2` — for tiny crops the model misreads.
+- **Final check.** On the 10-sprite check the first attempt matched the accepted sprites on 9 of 10. It had cleaner edges, with a halo share of 0.007 against 0.168. The toggle knob's thin green rim cannot be generated, so its measured rebuild stays.
+
 **Priority (changed 2026-11-21): generate first, extract by exception.** A flattened mockup hides overlapped parts, blends edges into the background and bakes in text, so cutting UI elements out of it leaves neighbor fragments, halos and seams. On Puzzle Memories V5 every asset generated in isolation with real alpha passed review; almost every rejected one was cut from the mockup. Default per asset class:
 
 - **UI elements** (icons, badges, buttons, bookmarks, frames, ornaments): generate in isolation with the mockup crop as reference — `03_Rebuild_Object`, `GameArt_UI_Asset_Extract` or `GameArt_Style_Final`. Group siblings into one sheet when possible so light, gold, green and rim thickness stay consistent. Fit to the mockup size and placement afterwards.

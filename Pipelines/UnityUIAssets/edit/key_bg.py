@@ -17,6 +17,30 @@ from pymatting import estimate_alpha_cf, estimate_foreground_ml
 from scipy import ndimage
 
 
+def _resize_channels(p, size, method):
+    """Resize each channel as a float image. Per-channel 'F' mode, because Pillow premultiplies RGBA itself."""
+    return np.dstack([np.asarray(Image.fromarray(p[..., c].astype(np.float32), 'F').resize(size, method))
+                      for c in range(p.shape[2])]).astype(np.float64)
+
+
+def fit_resize(rgba, nw, nh):
+    """Premultiplied float downscale: Lanczos to 2x the target, then area average to the target (method D3,
+    pipeline-v9-01 downscale test). Keeps thin outlines crisp without Lanczos ringing or light edge halos.
+    The old path (premultiply, uint8, Pillow RGBA Lanczos) premultiplied twice and brightened soft edges."""
+    p = rgba.astype(np.float64)
+    p[..., :3] *= p[..., 3:4] / 255.0
+    h, w = p.shape[:2]
+    if nw * 2 < w and nh * 2 < h:
+        p = _resize_channels(p, (nw * 2, nh * 2), Image.LANCZOS)
+        p = _resize_channels(p, (nw, nh), Image.BOX)
+    else:
+        p = _resize_channels(p, (nw, nh), Image.LANCZOS)
+    p = np.clip(p, 0, 255)
+    al = p[..., 3:4]
+    p[..., :3] = np.where(al > 0, p[..., :3] * 255.0 / np.maximum(al, 1e-6), 0)
+    return Image.fromarray(np.clip(p.round(), 0, 255).astype(np.uint8), 'RGBA')
+
+
 def main():
     a = sys.argv[1:]
     src, out, tw, th = a[0], a[1], int(a[2]), int(a[3])
@@ -61,15 +85,7 @@ def main():
     pad = opt['--pad']
     s = min((tw - 2 * pad) / im.width, (th - 2 * pad) / im.height)
     nw, nh = max(1, round(im.width * s)), max(1, round(im.height * s))
-    # premultiplied resize to avoid dark/gray fringes
-    arr = np.asarray(im).astype(np.float64)
-    pm = arr.copy()
-    pm[..., :3] *= arr[..., 3:4] / 255.0
-    pm_im = Image.fromarray(pm.astype(np.uint8), 'RGBA').resize((nw, nh), Image.LANCZOS)
-    r = np.asarray(pm_im).astype(np.float64)
-    al = r[..., 3:4]
-    r[..., :3] = np.where(al > 0, r[..., :3] * 255.0 / np.maximum(al, 1), 0)
-    small = Image.fromarray(np.clip(r, 0, 255).astype(np.uint8), 'RGBA')
+    small = fit_resize(np.asarray(im), nw, nh)
     canvas = Image.new('RGBA', (tw, th), (0, 0, 0, 0))
     canvas.paste(small, ((tw - nw) // 2, (th - nh) // 2))
     canvas.save(out)

@@ -1,10 +1,15 @@
 """Generate sprites from mockup crops on the local ComfyUI and post-process them.
 
-Usage: python comfy_run.py <run>/tasks.json <id> [<id> ...] [--attempt N] [--seed S] [--batch]
+Usage: python comfy_run.py <run>/tasks.json <id> [<id> ...] [--attempt N] [--seed S] [--batch] [--fast]
+                                                      [--engine qwen|flux] [--pre-upscale seedvr2]
 
 Per asset and attempt writes <run>/Attempts/<id>/a<N>/: graph_api.json, record.json, raw.png, final.png
-and, for small assets, final_hires.png (see HIRES_*).
+and, when the target's short side is under 256 px, final_hires.png (see HIRES_*).
 --batch submits every job to the ComfyUI queue first and collects afterwards (the GPU never idles).
+--fast  Qwen + Lightning 4-step LoRA (~14 s instead of ~100 s per job; flatter look, for drafts and many attempts).
+--engine flux  Flux 2 Klein route (~3 s per job; strong on flat icons, weaker on painted/textured volumes).
+--pre-upscale seedvr2  SeedVR2 restoration of the enlarged crop before Qwen (optional, tiny crops).
+The same switches can be set per task in tasks.json: "fast": true, "engine": "flux", "pre_upscale": "seedvr2".
 Paths come from <run>/run.json: {"ref_dir": ..., "baseline_manifest": ..., "baseline_root": ...}.
 Relative paths in run.json are resolved against the run folder.
 
@@ -13,6 +18,7 @@ default four levels above this file), UNITY_UI_ASSETS_PYTHON (interpreter with n
 default the installation's ComfyUI/.venv, else the current interpreter).
 """
 import copy
+import hashlib
 import json
 import os
 import subprocess
@@ -40,11 +46,13 @@ def _image_python():
 VENV_PY = _image_python()
 FLUX_GRAPH = os.path.join(ROOT, 'Workflows', 'GameArt', 'GameArt_UI_Asset_Extract_API.json')
 UPLOAD_SUB = 'UnityUIAssetsEdit'
-# Small-asset rule: when the target's long side is below HIRES_BELOW px, also export a high-resolution
-# master whose long side is at least HIRES_MIN (and at least 4x the target). Unity can downscale it; the
-# exact-size PNG stays the runtime default.
-HIRES_BELOW = 128
+# Never-small rule (user rule 2026-11-26): when the target's short side is below HIRES_MIN px, also export a
+# high-resolution master whose short side is at least HIRES_MIN (and at least 4x the target when its long side
+# is below HIRES_4X_BELOW). The master never exceeds HIRES_MAX_LONG on its long side (the raw generation is ~1 MP,
+# so larger would only upscale). Unity can downscale it; the exact-size PNG stays the runtime default.
 HIRES_MIN = 256
+HIRES_4X_BELOW = 128
+HIRES_MAX_LONG = 1024
 GRAY = ('Place it centered on a plain flat uniform light gray background (#c8c8c8) with empty margin on every side. '
         'No text, no shadow on the background.')
 STYLE = ('Warm illustrated casual mobile puzzle game UI, painted rounded forms, soft controlled shading, upper-left light. '
@@ -60,18 +68,30 @@ def http(method, path, data=None, headers=None):
         return r.read()
 
 
+_UPLOADED = {}
+
+
 def upload(local_path, name):
+    """Upload once per process under a content-hash name and never overwrite: re-uploading the same file while
+    a queued job reads it made ComfyUI read a half-written PNG (pipeline-v9-01, Lightning batch)."""
+    data = open(local_path, 'rb').read()
+    digest = hashlib.sha1(data).hexdigest()[:10]
+    if digest in _UPLOADED:
+        return _UPLOADED[digest]
+    stem, ext = os.path.splitext(name)
+    name = f'{stem}_{digest}{ext or ".png"}'
     boundary = uuid.uuid4().hex
     body = []
-    for k, v in (('subfolder', UPLOAD_SUB), ('overwrite', 'true'), ('type', 'input')):
+    for k, v in (('subfolder', UPLOAD_SUB), ('overwrite', 'false'), ('type', 'input')):
         body.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
     body.append(f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
                 f'Content-Type: image/png\r\n\r\n'.encode())
-    body.append(open(local_path, 'rb').read())
+    body.append(data)
     body.append(f'\r\n--{boundary}--\r\n'.encode())
     res = json.loads(http('POST', '/upload/image', b''.join(body),
                           {'Content-Type': 'multipart/form-data; boundary=' + boundary}))
-    return (res.get('subfolder') + '/' if res.get('subfolder') else '') + res['name']
+    _UPLOADED[digest] = (res.get('subfolder') + '/' if res.get('subfolder') else '') + res['name']
+    return _UPLOADED[digest]
 
 
 def src_path(task, cfg):
@@ -105,10 +125,17 @@ def load_run(tasks_json):
 
 
 def parse_args(args):
-    seed, attempt, batch, ids = None, 1, False, []
+    """-> seed, attempt, batch, ids, overrides (task fields forced from the command line)."""
+    seed, attempt, batch, ids, over = None, 1, False, [], {}
     i = 0
     while i < len(args):
-        if args[i] == '--seed':
+        if args[i] == '--fast':
+            over['fast'] = True; i += 1
+        elif args[i] == '--engine':
+            over['engine'] = args[i + 1]; i += 2
+        elif args[i] == '--pre-upscale':
+            over['pre_upscale'] = args[i + 1]; i += 2
+        elif args[i] == '--seed':
             seed = int(args[i + 1]); i += 2
         elif args[i] == '--attempt':
             attempt = int(args[i + 1]); i += 2
@@ -116,7 +143,7 @@ def parse_args(args):
             batch = True; i += 1
         else:
             ids.append(args[i]); i += 1
-    return seed, attempt, batch, ids
+    return seed, attempt, batch, ids, over
 
 
 def default_seed(asset_id, attempt):
@@ -126,10 +153,15 @@ def default_seed(asset_id, attempt):
 def hires_size(target):
     """Exact-size target -> high-resolution master size, or None when the asset is large enough."""
     tw, th = target
-    if max(tw, th) >= HIRES_BELOW:
+    if min(tw, th) >= HIRES_MIN:
         return None
-    k = max(4, -(-HIRES_MIN // max(tw, th)))
-    return tw * k, th * k
+    k = -(-HIRES_MIN // min(tw, th))
+    if max(tw, th) < HIRES_4X_BELOW:
+        k = max(k, 4)
+    k = min(k, HIRES_MAX_LONG / max(tw, th))
+    if k <= 1:
+        return None
+    return round(tw * k), round(th * k)
 
 
 def build_qwen(task, cfg, seed, prefix):
@@ -141,9 +173,19 @@ def build_qwen(task, cfg, seed, prefix):
         'Remove every other element: neighbouring buttons, icons, text, numbers, background. '
         'Complete any part of it that is hidden or cut off. Keep its exact colors, shading, proportions and art style. '
         + GRAY)
-    return qwen_edit_graph.build(name, task['crop'], prompt, seed, prefix, steps=task.get('steps', 30),
-                                 cfg=task.get('cfg', 4.0), megapixels=task.get('mp', 1.0),
-                                 finish_mode=task.get('finish_mode', 'alpha_only'), remove_bg=False)
+    fast = task.get('fast', False)
+    return qwen_edit_graph.build(name, task['crop'], prompt, seed, prefix, steps=task.get('steps', 4 if fast else 30),
+                                 cfg=task.get('cfg', 1.0 if fast else 4.0), megapixels=task.get('mp', 1.0),
+                                 finish_mode=task.get('finish_mode', 'alpha_only'), remove_bg=False,
+                                 reference_latent=task.get('graph', 'c30') == 'c30', lightning=fast,
+                                 pre_upscale=task.get('pre_upscale'),
+                                 unet=task.get('unet', 'qwen_image_edit_2511_nvfp4.safetensors'))
+
+
+def flux_size(w, h, megapixels=1.0):
+    """~1 MP generation size with the crop's aspect ratio, both sides multiples of 16 (Klein route default)."""
+    k = (megapixels * 1024 * 1024 / (w * h)) ** 0.5
+    return [max(256, round(w * k / 16) * 16), max(256, round(h * k / 16) * 16)]
 
 
 def build_flux(task, cfg, seed, prefix):
@@ -151,7 +193,7 @@ def build_flux(task, cfg, seed, prefix):
     g['16']['inputs']['image'] = upload(src_path(task, cfg), task['id'] + '_src.png')
     x, y, w, h = task['crop']
     g['40']['inputs'].update({'x': x, 'y': y, 'width': w, 'height': h})
-    g['5']['inputs']['value'], g['6']['inputs']['value'] = task.get('size', [768, 768])
+    g['5']['inputs']['value'], g['6']['inputs']['value'] = task.get('size') or flux_size(w, h)
     g['9']['inputs']['noise_seed'] = seed
     g['20']['inputs']['value'] = ('Use the attached reference crop as the visual authority. Reproduce only ' + task['subject'] + '. '
                                   + task['geometry'] + ' ' + cfg.get('style', STYLE) + ' ' + NEGATIVE)
@@ -200,15 +242,30 @@ def submit(task, cfg, run, attempt, seed):
     return out_dir, res['prompt_id']
 
 
-def collect(task, cfg, out_dir, pid, attempt, seed):
-    for _ in range(1800):
+def wait_done(pid, stall=1800):
+    """Wait for a prompt. A job still waiting in the queue never times out (long batches queue for hours);
+    only a job that is neither queued nor finished for `stall` seconds fails."""
+    lost = 0
+    while True:
         hist = json.loads(http('GET', '/history/' + pid))
         if pid in hist and hist[pid].get('status', {}).get('completed') is not None:
-            break
-        time.sleep(1)
-    else:
-        raise RuntimeError('timeout ' + pid)
-    h = hist[pid]
+            return hist[pid]
+        q = json.loads(http('GET', '/queue'))
+        queued = any(item[1] == pid for item in q.get('queue_running', []) + q.get('queue_pending', []))
+        lost = 0 if queued else lost + 2
+        if lost > stall:
+            raise RuntimeError('lost ' + pid)
+        time.sleep(2)
+
+
+def gpu_seconds(h):
+    ts = {m[0]: m[1].get('timestamp') for m in h.get('status', {}).get('messages', [])}
+    end = ts.get('execution_success') or ts.get('execution_error')
+    return round((end - ts['execution_start']) / 1000, 1) if end and ts.get('execution_start') else None
+
+
+def collect(task, cfg, out_dir, pid, attempt, seed):
+    h = wait_done(pid)
     files = []
     for node, out in h.get('outputs', {}).items():
         for im in out.get('images', []):
@@ -221,7 +278,8 @@ def collect(task, cfg, out_dir, pid, attempt, seed):
         files += postprocess(task, cfg, out_dir)
     rec = {'asset': task['id'], 'attempt': attempt, 'seed': seed, 'prompt_id': pid,
            'status': h.get('status', {}).get('status_str'), 'files': files, 'task': task,
-           'engine': task.get('engine', 'qwen'), 'time': time.strftime('%Y-%m-%dT%H:%M:%S')}
+           'engine': task.get('engine', 'qwen'), 'gpu_seconds': gpu_seconds(h),
+           'time': time.strftime('%Y-%m-%dT%H:%M:%S')}
     json.dump(rec, open(os.path.join(out_dir, 'record.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     return rec
 
@@ -231,7 +289,9 @@ def main():
     if not args or args[0] in ('-h', '--help'):
         raise SystemExit(__doc__)
     run, cfg, tasks = load_run(args[0])
-    seed, attempt, batch, ids = parse_args(args[1:])
+    seed, attempt, batch, ids, over = parse_args(args[1:])
+    for t in tasks.values():
+        t.update(over)
     unknown = [a for a in ids if a not in tasks]
     if unknown:
         raise SystemExit('Unknown asset id(s): ' + ', '.join(unknown))

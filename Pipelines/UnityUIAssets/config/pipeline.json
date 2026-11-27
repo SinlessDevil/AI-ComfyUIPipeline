@@ -18,18 +18,67 @@
   },
   "edit_route": {
     "proven": "2026-11-21, Puzzle Memories V6, runs/puzzle-v6-fix-01",
-    "editor": {"diffusion": "qwen_image_edit_2511_nvfp4.safetensors", "encoder": "qwen_2.5_vl_7b_nvfp4.safetensors",
-               "vae": "qwen_image_vae.safetensors", "steps": 30, "cfg": 4.0, "shift": 3.1, "megapixels": 1.0},
+    "editor": {
+      "diffusion": "qwen_image_edit_2511_nvfp4.safetensors",
+      "encoder": "qwen_2.5_vl_7b_nvfp4.safetensors",
+      "vae": "qwen_image_vae.safetensors",
+      "steps": 30,
+      "cfg": 4.0,
+      "shift": 3.1,
+      "megapixels": 1.0,
+      "graph": "C30: VAE off both text encoders, ReferenceLatent on the crop latent + FluxKontextMultiReferenceLatentMethod index_timestep_zero (task \"graph\": \"legacy\" restores the old one)"
+    },
     "background": "flat gray #c8c8c8, removed by edit/key_bg.py (not BiRefNet)",
-    "small_assets": {"hires_below_px": 128, "hires_min_long_side_px": 256, "hires_min_scale": 4,
-                     "export": ["exact-size runtime PNG", "high-resolution master"]},
+    "small_assets": {
+      "hires_when_short_side_below_px": 256,
+      "hires_min_short_side_px": 256,
+      "hires_min_scale_when_long_side_below_128": 4,
+      "hires_max_long_side_px": 1024,
+      "export": [
+        "exact-size runtime PNG",
+        "high-resolution master"
+      ]
+    },
     "batch_submit": true,
-    "max_attempts": 4
+    "max_attempts": 3,
+    "updated": "2026-11-27, pipeline-v9 tests, runs/pipeline-v9-01",
+    "pre_model_upscale": {
+      "default": "lanczos (cleanest, best style match in the v9 test)",
+      "optional": "seedvr2: SeedVR2 3B one-step restoration, task \"pre_upscale\": \"seedvr2\"; fixed one tiny-crop misread, but softened another; try it when a crop under ~64 px is misread",
+      "rejected": "4x-UltraSharp / UltraSharpV2: puffed shapes, more grain, weaker style match"
+    },
+    "fast_mode": {
+      "lora": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "steps": 4,
+      "cfg": 1.0,
+      "use": "--fast or task \"fast\": true; ~14 s vs ~100 s per job, cleaner and always found the object, but flatter, more vector-like look with heavier outlines; drafts and many attempts, not the default"
+    },
+    "alt_engine": {
+      "flux_klein": "--engine flux or task \"engine\": \"flux\"; ~3 s per job; best on flat icons (gear, chevron, play), weaker on painted or textured volumes (cube, coin, padlock)"
+    },
+    "downscale": "key_bg.py fit_resize: premultiplied float, Lanczos to 2x then area to target (D3). The old uint8 + Pillow RGBA path premultiplied twice and left light edge halos",
+    "max_attempts_note": "per pass by the agent; the user may request more (5-6 for hard assets)"
+  },
+  "user_rules": {
+    "changed": "2026-11-26",
+    "style_match_first": "each sprite matches the reference 1:1 in palette, outline, shading, material and proportions; no noise",
+    "min_generation_px": 256,
+    "downscale_from_master": true,
+    "default": "GENERATE",
+    "cut_out_only_if_clean": "no glow, bloom, rays, sparkle, soft shadow into the background, no overlapping or touching elements",
+    "on_failure": "keep the existing sprite, mark NOT DONE with the reason, move on; the user requests further attempts",
+    "agent_attempts_per_pass": 3,
+    "user_requested_attempts": "unlimited (5-6 typical for hard assets)"
   },
   "treatment_priority": {
     "changed": "2026-11-21",
     "default": "GENERATE",
-    "order": ["GENERATE", "EXTRACT", "RECONSTRUCT", "LIVE_UI"],
+    "order": [
+      "GENERATE",
+      "EXTRACT",
+      "RECONSTRUCT",
+      "LIVE_UI"
+    ],
     "generate": "image-edit each UI element from its mockup crop (edit/ route), optionally siblings in one sheet",
     "extract": "only fully visible content-specific illustration: chapter maps, museum paintings, scene art",
     "reconstruct": "simple stretchable surfaces as 9-slice",
