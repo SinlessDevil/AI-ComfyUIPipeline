@@ -52,7 +52,7 @@ For the configured local Comfy toolkit, read [local-comfy-pipeline.md](reference
 
 This sequence fixed 43 rejected sprites; the user accepted every one, most on the first or second attempt. Follow it unless the project says otherwise.
 
-1. **Sort before generating.** Review every existing sprite on dark and light mattes. Reuse a clean earlier version (an older pack) before regenerating anything. Give the user a numbered review page (reference crop + sprite on mattes, Ready/Fix toggle, a note field) and read their decisions back instead of guessing.
+1. **Sort before generating.** Review every existing sprite on dark and light mattes. Reuse a clean earlier version (an older pack) before regenerating anything. Give the user a numbered review page (reference crop + sprite on mattes, candidates, your advice with a reason, choice buttons, a note field) and read their decisions back instead of guessing. Build it with the toolkit's `review/build_review_page.py`; the full procedure is in `review/README.md`.
 2. **One task per asset**: reference screen, crop with a small margin, a one-line subject, an exact geometry/colour description, target size. Name colours from the crop; say what must not appear.
 3. **Edit, don't synthesize.** Image-edit the crop (on the local toolkit: Qwen Image Edit 2511) onto a flat gray background. Calibrate on one representative per class (glyph, badge, plate, illustration) before the batch.
 4. **Key the background yourself.** Flood-fill the gray from the border, keep enclosed key-coloured holes transparent (gear, pin, ring), refine with matting and foreground colour estimation. Generic salient-object removers (BiRefNet) can keep only the glyph and drop a badge's body. Use softer thresholds for pale objects.

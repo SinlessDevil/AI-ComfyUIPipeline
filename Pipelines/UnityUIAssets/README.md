@@ -39,6 +39,7 @@ This is a working toolkit coordinated by the `unity-ui-assets` agent skill. It d
 |---|---|
 | `config/pipeline.json` | Installed model filenames, default processing sizes, padding, feathering, sampling, agent retry budget, the `edit_route` settings and the `treatment_priority` |
 | `edit/` | Edit-route tools: Qwen Image Edit graph, batch runner, gray keying, colour match, deterministic fixes, review sheets. See [edit/README.md](edit/README.md) |
+| `review/` | The decision page: every sprite with its reference crop, candidates and the agent's advice; the person marks Replace / Keep / Tweak / Regenerate, marks save to the Artifact database. Full procedure from scratch: [review/README.md](review/README.md) |
 | `projects/*.json` | Original reference path, stable asset IDs, native crop coordinates, contours, repair regions, route, prompt, seed and visual criteria |
 | `scripts/AssetRaster.cs` | Source-preserving crops, contour masks, bounded composites, size fitting, export and matte previews |
 | `scripts/workflows.cjs` | API graph construction from the per-asset recipe |
