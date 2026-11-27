@@ -207,7 +207,7 @@ const byId = Object.fromEntries(RECORDS.map(r => [r.id, r]));
 function cur(r) { const s = state[r.id] || {}; return { v: s.v || '', note: s.note || '' }; }
 function loadLocal() { try { Object.assign(state, JSON.parse(localStorage.getItem(CFG.storage_key) || '{}')); } catch (e) {} }
 function saveLocal() { try { localStorage.setItem(CFG.storage_key, JSON.stringify(state)); } catch (e) {} }
-function allowed(r, c) { return !c.needs_candidate || r.cands.length > 0; }
+function allowed(r, c) { return !c.needs_candidate || r.cands.length >= +c.needs_candidate; }  // true = 1, a number = that many candidates
 
 const saveEl = document.getElementById('save');
 const timers = {};

@@ -78,7 +78,9 @@ complete procedure, from an empty run folder to the decisions being acted on.
 }
 ```
 
-`tone` is one of `ok`, `neutral`, `tweak`, `regen` (green, grey, amber, red). `ref` may be `null`. A new
+`tone` is one of `ok`, `neutral`, `tweak`, `regen` (green, grey, amber, red). `needs_candidate` is `true` (at least
+one candidate) or a number: with several candidates per sprite, choices "Вариант A/B/C" carry 1/2/3 so each button
+shows only where that candidate exists. `ref` may be `null`. A new
 `collection` name per pass keeps old decisions apart; reuse it only to continue the same pass.
 
 ## Files
