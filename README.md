@@ -145,9 +145,7 @@ The maintained 2D graphs include selectable alpha/RGB edge cleanup and a dedicat
 - `Examples/PuzzleChronicles/`: screen-specific extraction/reconstruction recipes from the existing pipeline.
 - `Examples/PuzzleMemories/`: the 40-task edit-route recipe of an accepted production run.
 - `Examples/PuzzleMemoriesBook/`: the scripts of an accepted rigged 3D book built with BlenderProps.
-- `Pipelines/UnityAgentBridge/`: Unity package that lets a coding agent drive an open Editor (Unity 2021.3+) — recompile, run editor methods, run EditMode / PlayMode tests — with a batch-mode fallback; see its [README](Pipelines/UnityAgentBridge/README.md).
-- `Templates/UnityProject/`: standing agent rules for our Unity projects — git and commit conventions, C# style, architecture patterns, UI and shader rules, context management. Copy into a project root; see its [README](Templates/UnityProject/README.md).
-- `Docs/`: installation, hardware, models, MCP, workflow guidance, [context management](Docs/CONTEXT.md), and validation record.
+- `Docs/`: installation, hardware, models, MCP, workflow guidance, and validation record.
 
 ComfyUI itself, Python environments, downloaded models, credentials, user state, reference art, generated images, and caches stay local. The repository is a reconstruction recipe; maintain separate backups of valuable artwork.
 
