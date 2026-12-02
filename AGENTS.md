@@ -32,6 +32,14 @@ Use the bundled `skills/blender-props/SKILL.md` for 3D prop requests. Use the us
 
 With the local toolkit (`Pipelines/BlenderProps`), keep one asset folder per prop with `asset.json`, run iterations through `iterate.ps1`, and let its snapshot step copy the current state into `History/` before every rebuild. Every part must report zero open edges. Compare each iteration with the references on the generated sheets before reporting, and keep reference images out of Git.
 
+## Unity project rules
+
+`Templates/UnityProject/` holds the standing agent rules for our Unity projects (`AGENTS.md`, `CLAUDE.md`, `Docs/UI-Rules.md`, `.claude/settings.json`). Keep them project-neutral: no game names, remotes or personal paths. When a project's rules gain something reusable, port it here.
+
+## Context management
+
+Compact the context at about 75 % of the window; see `Docs/CONTEXT.md`. At natural checkpoints in a long session, write a handoff note, ask the user to compact, and continue from the note. Never stop halfway through an edit.
+
 ## Maintenance
 
 Keep documentation in English. Runtime and model upgrades are deliberate changes; update lock files and validate affected workflows together. Before publishing, inspect the explicit file list and run `Scripts/validate_repository.py`. Do not commit weights, environments, caches, credentials, personal paths, or generated packs. Preserve separate user-modified UI graphs when synchronizing the library.
