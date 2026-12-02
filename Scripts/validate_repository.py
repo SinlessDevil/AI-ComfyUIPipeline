@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = {'CustomNodes','Config','Docs','Examples','Pipelines','Scripts','Tests','Workflows','WorkflowLibrary','skills','.github','Templates'}
 ROOT_FILES = {'.gitignore','.gitattributes','.env.example','README.md','AGENTS.md','GAME_ART_PIPELINE.md',
               'Install.ps1','INSTALL.bat','START_COMFYUI.bat','OPEN_COMFYUI.bat','STOP_COMFYUI.bat','UPDATE_COMFYUI.bat'}
-EXTENSIONS = {'.py','.json','.md','.yaml','.yml','.ps1','.bat','.txt','.cjs','.cs'}
+EXTENSIONS = {'.py','.json','.md','.yaml','.yml','.ps1','.bat','.txt','.cjs','.cs','.meta','.asmdef'}
 RUNTIME_PARTS = {'runs','History','__pycache__'}
 
 

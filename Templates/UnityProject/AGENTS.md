@@ -99,9 +99,14 @@ Unit tests are **optional and per task.** After a feature, **ask** whether tests
 
 ## Working through the filesystem
 
-- **Edit only code files by default:** `.cs`, `.shader`, `.hlsl`. Read anything else freely, but change `.prefab`, `.unity`, `.asset`, `.mat` or `.meta` only when the user allows it, and then through a temporary editor script (`PrefabUtility`, `SerializedObject`, `AssetDatabase`) run in the Editor or batch mode — never by hand-editing YAML. Delete the builder script after it runs.
+- **Edit only code files by default:** `.cs`, `.shader`, `.hlsl`. Read anything else freely, but change `.prefab`, `.unity`, `.asset`, `.mat` or `.meta` only when the user allows it, and then as described below — never by hand-editing YAML.
 - **`.meta` / GUID hygiene.** Never hand-author `.meta` files or invent GUIDs. When moving or deleting a file, move or delete its `.meta` with it. A new `.cs` has no `.meta` until Unity recompiles.
-- **No local compile loop.** Write carefully, then tell the user to recompile and run the Test Runner. Say "written, needs an in-Editor build/test" — never "works".
+- **Drive Unity through a tool, not the user.**
+  - **Unity 6+:** install `com.unity.pipeline` and use the Unity CLI (`unity command`, `script eval`) against the open Editor.
+  - **Unity 2021.3–2023:** install the Agent Bridge (`Pipelines/UnityAgentBridge` of AI-ComfyUIPipeline) and use its client: `agent_bridge.py status | refresh | exec <Namespace.Class.Method> | test --platform EditMode|PlayMode [--filter <regex>] | quit`. Jobs run in the user's open Editor; with none open the client runs the same command in batch mode. Never start a batch run while the project is open in an Editor.
+  - After code changes run at least `refresh` (compile errors come back in the result); after gameplay or UI changes run the relevant tests. Report actual results; visuals and devices stay the user's to check.
+  - Without either tool: write carefully and tell the user to recompile and run the Test Runner; say "written, needs an in-Editor build/test", never "works".
+- **Changing prefabs, scenes and `.asset` files** (with the user's permission): a temporary `public static void Run()` editor script using `PrefabUtility.LoadPrefabContents` / `SerializedObject` / `AssetDatabase`, safe to run twice, logging `[<ScriptName>] Done`. Run it through the bridge or CLI, read the log, check that `git diff` touches only the intended objects, then delete the script and its `.meta` at once.
 
 ## Documentation
 

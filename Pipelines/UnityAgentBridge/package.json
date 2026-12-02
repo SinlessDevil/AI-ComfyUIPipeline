@@ -1,0 +1,13 @@
+{
+  "name": "com.sinlessdevil.agent-bridge",
+  "displayName": "Agent Bridge",
+  "version": "1.0.0",
+  "unity": "2021.3",
+  "description": "Lets a local coding agent drive an open Unity Editor through files in Temp/AgentBridge: refresh and recompile, run a static editor method, run EditMode / PlayMode tests. Editor only.",
+  "dependencies": {
+    "com.unity.test-framework": "1.1.33"
+  },
+  "author": {
+    "name": "SinlessDevil"
+  }
+}

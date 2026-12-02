@@ -93,4 +93,4 @@ Fill this in per project. The list below is an example from a finished project; 
 
 ## 6. How prefabs are changed
 
-Prefabs are owned by the Editor. Change them only when the user allows it, and only through a temporary editor script (`PrefabUtility`, `SerializedObject`, `AssetDatabase`) run in the Editor or in batch mode. Never hand-edit the prefab YAML. Delete the builder script once it has run.
+Prefabs are owned by the Editor. Change them only when the user allows it, and only through a temporary editor script (`PrefabUtility`, `SerializedObject`, `AssetDatabase`) run through the Agent Bridge or the Unity CLI (see `AGENTS.md`): inside the open Editor, or in batch mode when none is open. Never hand-edit the prefab YAML. Delete the builder script once it has run.
